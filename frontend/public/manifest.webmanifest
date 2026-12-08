@@ -1,0 +1,27 @@
+{
+  "name": "우리 집 인스타 레시피북",
+  "short_name": "레시피북",
+  "description": "인스타 릴스 레시피를 Gemini로 정리해 부부가 함께 보는 공유 요리노트",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#C85A32",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "shared_title",
+      "text": "shared_text",
+      "url": "shared_url"
+    }
+  }
+}
