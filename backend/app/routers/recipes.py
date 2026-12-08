@@ -158,14 +158,17 @@ async def extract_from_reels(payload: ReelsExtractRequest, db: Session = Depends
 
     couple_row = db.get(CoupleSettings, 1)
     db_api_key = (couple_row.gemini_api_key or "") if couple_row else ""
+    db_model = (couple_row.gemini_model or "") if couple_row else ""
 
-    draft, used_ai, ai_note = parse_recipe_from_text(
-        source_text=combined_text or f"인스타그램 릴스 레시피 ({meta.url})",
+    draft, used_ai, model_used, ai_note = parse_recipe_from_text(
+        source_text=combined_text,
         source_url=meta.url or payload.url.strip(),
         author_handle=meta.author_handle,
         thumbnail_url=meta.thumbnail_url,
         added_by=payload.added_by,
         api_key_override=db_api_key,
+        model_override=db_model,
+        video_url=meta.video_url,
     )
 
     notes = [n for n in [meta.note, ai_note] if n]
@@ -177,6 +180,7 @@ async def extract_from_reels(payload: ReelsExtractRequest, db: Session = Depends
     return ReelsExtractResponse(
         draft=draft,
         used_ai=used_ai,
+        model_used=model_used,
         extraction_note=" ".join(notes),
         saved_recipe=saved_recipe,
     )

@@ -10,6 +10,7 @@ import { MealPlanView } from "./components/MealPlanView";
 import { RecipeCard } from "./components/RecipeCard";
 import { RecipeDetailModal } from "./components/RecipeDetailModal";
 import { SettingsModal } from "./components/SettingsModal";
+import { ShareSetupModal } from "./components/ShareSetupModal";
 import {
   CATEGORIES,
   type CoupleSettings,
@@ -22,6 +23,11 @@ import { getWeekDates } from "./utils/scaling";
 
 const PARTNER_STORAGE_KEY = "insta_recipe_active_partner";
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
 const DEFAULT_SETTINGS: CoupleSettings = {
   couple_name: "우리 집 레시피북",
   partner_a_name: "남편",
@@ -30,6 +36,7 @@ const DEFAULT_SETTINGS: CoupleSettings = {
   partner_b_emoji: "👩‍🍳",
   passcode_required: false,
   gemini_configured: false,
+  gemini_model: "gemini-4-hydrogen",
 };
 
 export function App() {
@@ -54,20 +61,38 @@ export function App() {
   const [selectedCategory, setSelectedCategory] = useState<string>("전체");
   const [wantFilter, setWantFilter] = useState<"all" | "both" | "mine">("all");
 
-  // Modals
+  // Modals & PWA install
   const [showAddModal, setShowAddModal] = useState(false);
-  const [sharedInitial, setSharedInitial] = useState<{ url: string; caption: string }>({
+  const [sharedInitial, setSharedInitial] = useState<{
+    url: string;
+    caption: string;
+    autoExtract: boolean;
+    autoSave: boolean;
+  }>({
     url: "",
     caption: "",
+    autoExtract: false,
+    autoSave: false,
   });
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [cookModeRecipe, setCookModeRecipe] = useState<Recipe | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showShareSetup, setShowShareSetup] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [toast, setToast] = useState("");
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(""), 2800);
+  }, []);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
   const weekRange = useMemo(() => {
@@ -111,19 +136,32 @@ export function App() {
     loadAll();
   }, [loadAll]);
 
-  // Handle PWA Web Share Target parameters (?shared_url=...&shared_text=...)
+  // Handle PWA Web Share Target & iOS Shortcut (?shared_url=...&shared_text=...&auto=1&auto_save=1)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sharedUrl = params.get("shared_url") || "";
     const sharedText = params.get("shared_text") || "";
     const sharedTitle = params.get("shared_title") || "";
+    const autoSave = params.get("auto_save") === "1";
+
     if (sharedUrl || sharedText || sharedTitle) {
-      const urlMatch = `${sharedUrl} ${sharedText}`.match(
-        /https?:\/\/(?:www\.)?(?:instagram\.com|instagr\.am)\/\S+/i
+      const combined = `${sharedUrl} ${sharedText}`;
+      const urlMatch = combined.match(
+        /https?:\/\/(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/[^\s<>"]+/i
       );
+      const extractedUrl = urlMatch ? urlMatch[0].replace(/[.,;)]+$/, "") : sharedUrl;
+      // Strip the URL itself from caption so only real extra text remains
+      const cleanedCaption = [sharedTitle, sharedText]
+        .filter(Boolean)
+        .join("\n")
+        .replace(extractedUrl, "")
+        .trim();
+
       setSharedInitial({
-        url: urlMatch ? urlMatch[0] : sharedUrl,
-        caption: [sharedTitle, sharedText].filter(Boolean).join("\n"),
+        url: extractedUrl,
+        caption: cleanedCaption,
+        autoExtract: true,
+        autoSave,
       });
       setShowAddModal(true);
       window.history.replaceState({}, "", "/");
@@ -233,6 +271,7 @@ export function App() {
         settings={settings}
         activePartner={activePartner}
         onChangePartner={handleChangePartner}
+        onOpenShareSetup={() => setShowShareSetup(true)}
         onOpenSettings={() => setShowSettings(true)}
       />
 
@@ -249,7 +288,7 @@ export function App() {
             }}
           >
             <span>
-              <strong>Gemini API 키</strong>만 입력하면 인스타 릴스 자동 레시피 정리가 바로 켜집니다.
+              <strong>Gemini API 키</strong>만 입력하면 <strong>Gemini 4 Hydrogen</strong>으로 인스타 릴스 자동 정리가 켜집니다.
             </span>
             <button
               type="button"
@@ -289,7 +328,12 @@ export function App() {
                   type="button"
                   className="btn btn-primary"
                   onClick={() => {
-                    setSharedInitial({ url: "", caption: "" });
+                    setSharedInitial({
+                      url: "",
+                      caption: "",
+                      autoExtract: false,
+                      autoSave: false,
+                    });
                     setShowAddModal(true);
                   }}
                 >
@@ -408,6 +452,8 @@ export function App() {
           activePartner={activePartner}
           initialUrl={sharedInitial.url}
           initialCaption={sharedInitial.caption}
+          autoExtract={sharedInitial.autoExtract}
+          autoSave={sharedInitial.autoSave}
           onClose={() => setShowAddModal(false)}
           onSaved={(created) => {
             setRecipes((prev) => [created, ...prev]);
@@ -415,6 +461,19 @@ export function App() {
             setSelectedRecipe(created);
             showToast(`"${created.title}" 레시피가 저장되었습니다!`);
           }}
+        />
+      )}
+
+      {showShareSetup && (
+        <ShareSetupModal
+          canInstallPwa={installPrompt !== null}
+          onInstallPwa={async () => {
+            if (!installPrompt) return;
+            await installPrompt.prompt();
+            await installPrompt.userChoice;
+            setInstallPrompt(null);
+          }}
+          onClose={() => setShowShareSetup(false)}
         />
       )}
 

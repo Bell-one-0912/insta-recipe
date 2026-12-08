@@ -16,6 +16,7 @@ export function SettingsModal({ settings, onClose, onSaved }: SettingsModalProps
   const [partnerBName, setPartnerBName] = useState(settings.partner_b_name);
   const [partnerBEmoji, setPartnerBEmoji] = useState(settings.partner_b_emoji);
   const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [geminiModel, setGeminiModel] = useState(settings.gemini_model || "gemini-4-hydrogen");
   const [passcode, setPasscode] = useState(getStoredPasscode());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -32,6 +33,7 @@ export function SettingsModal({ settings, onClose, onSaved }: SettingsModalProps
         partner_a_emoji: partnerAEmoji.trim() || "🧑‍🍳",
         partner_b_name: partnerBName.trim() || "아내",
         partner_b_emoji: partnerBEmoji.trim() || "👩‍🍳",
+        gemini_model: geminiModel,
       };
       if (geminiApiKey.trim()) {
         payload.gemini_api_key = geminiApiKey.trim();
@@ -59,7 +61,7 @@ export function SettingsModal({ settings, onClose, onSaved }: SettingsModalProps
           <div className="modal-body">
             {error && <div className="error-banner">{error}</div>}
 
-            <div className="section-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="section-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <label
                   htmlFor="gemini-api-key-input"
@@ -96,6 +98,22 @@ export function SettingsModal({ settings, onClose, onSaved }: SettingsModalProps
                     : "AIza... 로 시작하는 키를 붙여넣으세요"
                 }
               />
+
+              <div className="field">
+                <label htmlFor="gemini-model-select" style={{ fontSize: "0.8rem" }}>
+                  AI 모델 선택
+                </label>
+                <select
+                  id="gemini-model-select"
+                  className="select"
+                  value={geminiModel}
+                  onChange={(e) => setGeminiModel(e.target.value)}
+                >
+                  <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (권장 · 무료 티어 최신)</option>
+                  <option value="gemini-3.6-flash">Gemini 3.6 Flash (고속 백업 모델)</option>
+                </select>
+              </div>
+
               <span style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
                 키를 저장하면 .env 파일 편집 없이 바로 Gemini AI 레시피 추출이 켜집니다.
               </span>

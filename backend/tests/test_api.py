@@ -157,3 +157,73 @@ def test_grocery_and_meal_plan_flow():
     )
     assert exp_res.status_code == 200
     assert exp_res.json()["added_count"] == 2
+
+
+def test_normalize_database_url_for_neon():
+    from app.database import normalize_database_url
+
+    assert normalize_database_url("postgres://u:p@ep-cool.neon.tech/neondb?sslmode=require").startswith(
+        "postgresql+psycopg://u:p@ep-cool.neon.tech/neondb"
+    )
+    assert normalize_database_url("postgresql://u:p@ep-cool.neon.tech/neondb").startswith(
+        "postgresql+psycopg://u:p@ep-cool.neon.tech/neondb"
+    )
+    assert normalize_database_url("sqlite:///./data/insta_recipe.db") == "sqlite:///./data/insta_recipe.db"
+
+
+def test_reels_embed_html_and_url_normalization():
+    import json
+    from app.services.reels_extractor import normalize_instagram_url, parse_embed_html
+
+    assert (
+        normalize_instagram_url("릴스 보세요 https://www.instagram.com/share/reel/AbCd123/?igsh=xyz")
+        == "https://www.instagram.com/share/reel/AbCd123/"
+    )
+    assert (
+        normalize_instagram_url("https://www.instagram.com/reels/XyZ987/?igsh=abc")
+        == "https://www.instagram.com/reel/XyZ987/"
+    )
+
+    payload = {
+        "gql_data": {
+            "shortcode_media": {
+                "shortcode": "XyZ987",
+                "edge_media_to_caption": {
+                    "edges": [{"node": {"text": "차돌박이 된장찌개\n재료: 차돌박이 200g, 된장 2큰술\n1. 고기를 볶는다.\n2. 물을 붓고 끓인다."}}]
+                },
+                "owner": {"username": "couple_cook"},
+                "thumbnail_src": "https://cdn.example.com/thumb.jpg",
+                "video_url": "https://cdn.example.com/video.mp4",
+            }
+        }
+    }
+    encoded = json.dumps(json.dumps(payload))[1:-1]
+    fake_html = f'<script>"contextJSON":"{encoded}"</script>'
+    meta = parse_embed_html(fake_html, "XyZ987")
+    assert meta is not None
+    assert meta.author_handle == "@couple_cook"
+    assert "차돌박이 된장찌개" in meta.caption
+    assert "\n" in meta.caption
+    assert meta.video_url == "https://cdn.example.com/video.mp4"
+
+
+def test_heuristic_skips_clickbait_title_and_splits_inline_steps():
+    from app.services.gemini_parser import _heuristic_parse
+
+    recipe = _heuristic_parse(
+        source_text=(
+            "저장 필수!! 남편이 기절한 오늘 저녁 레시피🔥\n"
+            "차돌박이 숙주볶음\n"
+            "1. 차돌박이를 팬에 구워준다. 2. 숙주와 굴소스 1큰술을 넣고 센 불에 1분 볶는다.\n"
+            "#차돌박이숙주볶음 #10분요리"
+        ),
+        source_url="https://www.instagram.com/reel/test/",
+        author_handle="@chef",
+        thumbnail_url="",
+        added_by="partner_a",
+    )
+    assert recipe.title == "차돌박이 숙주볶음"
+    assert len(recipe.steps) == 2
+    assert "차돌박이" in recipe.steps[0].instruction
+    assert "숙주" in recipe.steps[1].instruction
+

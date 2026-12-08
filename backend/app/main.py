@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
@@ -13,13 +13,17 @@ from app.seed import seed_initial_data
 
 
 def _ensure_migrations() -> None:
-    if not str(engine.url).startswith("sqlite"):
+    inspector = inspect(engine)
+    if "couple_settings" not in inspector.get_table_names():
         return
-    with engine.connect() as conn:
-        cols = [row[1] for row in conn.execute(text("PRAGMA table_info(couple_settings)")).fetchall()]
-        if cols and "gemini_api_key" not in cols:
+    cols = {col["name"] for col in inspector.get_columns("couple_settings")}
+    with engine.begin() as conn:
+        if "gemini_api_key" not in cols:
             conn.execute(text("ALTER TABLE couple_settings ADD COLUMN gemini_api_key VARCHAR(200) DEFAULT ''"))
-            conn.commit()
+        if "gemini_model" not in cols:
+            conn.execute(
+                text("ALTER TABLE couple_settings ADD COLUMN gemini_model VARCHAR(80) DEFAULT 'gemini-4-hydrogen'")
+            )
 
 
 @asynccontextmanager

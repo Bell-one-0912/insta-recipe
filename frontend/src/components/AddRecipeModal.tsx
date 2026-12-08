@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Sparkles, Trash2, X } from "lucide-react";
 import { api } from "../api/client";
 import {
@@ -13,6 +13,8 @@ interface AddRecipeModalProps {
   activePartner: PartnerId;
   initialUrl?: string;
   initialCaption?: string;
+  autoExtract?: boolean;
+  autoSave?: boolean;
   onClose: () => void;
   onSaved: (recipe: Recipe) => void;
 }
@@ -21,6 +23,8 @@ export function AddRecipeModal({
   activePartner,
   initialUrl = "",
   initialCaption = "",
+  autoExtract = false,
+  autoSave = false,
   onClose,
   onSaved,
 }: AddRecipeModalProps) {
@@ -31,30 +35,47 @@ export function AddRecipeModal({
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
+  const didAutoRun = useRef(false);
 
-  const handleExtract = async () => {
-    setError("");
-    setNote("");
-    if (!url.trim() && !captionText.trim()) {
-      setError("인스타 릴스 링크나 캡션 내용을 입력해 주세요.");
-      return;
+  const runExtract = useCallback(
+    async (targetUrl: string, targetCaption: string, saveImmediately = false) => {
+      setError("");
+      setNote("");
+      if (!targetUrl.trim() && !targetCaption.trim()) {
+        setError("인스타 릴스 링크나 캡션 내용을 입력해 주세요.");
+        return;
+      }
+      setExtracting(true);
+      try {
+        const res = await api.extractFromReels({
+          url: targetUrl.trim(),
+          caption_text: targetCaption.trim(),
+          added_by: activePartner,
+          save_immediately: saveImmediately,
+        });
+        if (saveImmediately && res.saved_recipe) {
+          onSaved(res.saved_recipe);
+          return;
+        }
+        setDraft(res.draft);
+        setNote(res.extraction_note);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "추출에 실패했습니다.");
+      } finally {
+        setExtracting(false);
+      }
+    },
+    [activePartner, onSaved]
+  );
+
+  useEffect(() => {
+    if (autoExtract && !didAutoRun.current && (initialUrl.trim() || initialCaption.trim())) {
+      didAutoRun.current = true;
+      void runExtract(initialUrl, initialCaption, autoSave);
     }
-    setExtracting(true);
-    try {
-      const res = await api.extractFromReels({
-        url: url.trim(),
-        caption_text: captionText.trim(),
-        added_by: activePartner,
-        save_immediately: false,
-      });
-      setDraft(res.draft);
-      setNote(res.extraction_note);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "추출에 실패했습니다.");
-    } finally {
-      setExtracting(false);
-    }
-  };
+  }, [autoExtract, autoSave, initialUrl, initialCaption, runExtract]);
+
+  const handleExtract = () => runExtract(url, captionText, false);
 
   const handleStartBlank = () => {
     setDraft({

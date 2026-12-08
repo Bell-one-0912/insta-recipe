@@ -19,6 +19,7 @@ class CoupleSettings(Base):
     partner_b_name: Mapped[str] = mapped_column(String(40), default="아내")
     partner_b_emoji: Mapped[str] = mapped_column(String(10), default="👩‍🍳")
     gemini_api_key: Mapped[str] = mapped_column(String(200), default="")
+    gemini_model: Mapped[str] = mapped_column(String(80), default="gemini-4-hydrogen")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
 

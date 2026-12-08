@@ -730,6 +730,10 @@ button {
   padding: 12px 14px;
 }
 
+.step-item p {
+  white-space: pre-line;
+}
+
 .step-num {
   width: 26px;
   height: 26px;
@@ -795,6 +799,7 @@ button {
   font-size: clamp(1.35rem, 3.4vw, 1.9rem);
   line-height: 1.5;
   font-weight: 600;
+  white-space: pre-line;
 }
 
 .cook-step-tip {

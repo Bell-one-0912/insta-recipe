@@ -70,6 +70,7 @@ export interface RecipeDraft {
 export interface ReelsExtractResponse {
   draft: RecipeDraft;
   used_ai: boolean;
+  model_used?: string;
   extraction_note: string;
   saved_recipe: Recipe | null;
 }
@@ -108,6 +109,7 @@ export interface CoupleSettings {
   passcode_required: boolean;
   gemini_configured: boolean;
   gemini_key_masked?: string;
+  gemini_model?: string;
 }
 
 export const CATEGORIES = [

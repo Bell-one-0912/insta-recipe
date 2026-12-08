@@ -32,6 +32,7 @@ def _mask_key(key: str) -> str:
 def _serialize_settings(row: CoupleSettings) -> CoupleSettingsRead:
     app_settings = get_settings()
     effective_key = (row.gemini_api_key or "").strip() or app_settings.gemini_api_key.strip()
+    effective_model = (row.gemini_model or "").strip() or app_settings.gemini_model.strip() or "gemini-4-hydrogen"
     return CoupleSettingsRead(
         couple_name=row.couple_name,
         partner_a_name=row.partner_a_name,
@@ -41,6 +42,7 @@ def _serialize_settings(row: CoupleSettings) -> CoupleSettingsRead:
         passcode_required=bool(app_settings.couple_passcode.strip()),
         gemini_configured=bool(effective_key),
         gemini_key_masked=_mask_key(effective_key),
+        gemini_model=effective_model,
     )
 
 
@@ -60,6 +62,8 @@ def update_couple_settings(payload: CoupleSettingsUpdate, db: Session = Depends(
     updates = payload.model_dump(exclude_unset=True)
     if "gemini_api_key" in updates and updates["gemini_api_key"] is not None:
         updates["gemini_api_key"] = updates["gemini_api_key"].strip()
+    if "gemini_model" in updates and updates["gemini_model"] is not None:
+        updates["gemini_model"] = updates["gemini_model"].strip() or "gemini-4-hydrogen"
     for field, value in updates.items():
         setattr(row, field, value)
     db.commit()

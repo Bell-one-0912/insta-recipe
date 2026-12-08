@@ -100,6 +100,7 @@ class ReelsExtractRequest(BaseModel):
 class ReelsExtractResponse(BaseModel):
     draft: RecipeCreate
     used_ai: bool
+    model_used: str = ""
     extraction_note: str = ""
     saved_recipe: RecipeRead | None = None
 
@@ -172,6 +173,7 @@ class CoupleSettingsRead(BaseModel):
     passcode_required: bool = False
     gemini_configured: bool = False
     gemini_key_masked: str = ""
+    gemini_model: str = "gemini-4-hydrogen"
 
 
 class CoupleSettingsUpdate(BaseModel):
@@ -181,6 +183,7 @@ class CoupleSettingsUpdate(BaseModel):
     partner_b_name: str | None = Field(default=None, min_length=1, max_length=40)
     partner_b_emoji: str | None = Field(default=None, min_length=1, max_length=10)
     gemini_api_key: str | None = Field(default=None, max_length=200)
+    gemini_model: str | None = Field(default=None, max_length=80)
 
 
 class PasscodeVerifyRequest(BaseModel):
