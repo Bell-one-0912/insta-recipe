@@ -30,9 +30,10 @@ def _extract_with_gemini(
     author_handle: str,
     thumbnail_url: str,
     added_by: PartnerId,
+    api_key: str,
 ) -> RecipeCreate:
     settings = get_settings()
-    client = genai.Client(api_key=settings.gemini_api_key)
+    client = genai.Client(api_key=api_key)
 
     user_prompt = f"""다음 인스타그램 릴스 정보를 레시피 JSON으로 정리해 주세요.
 
@@ -256,9 +257,11 @@ def parse_recipe_from_text(
     author_handle: str,
     thumbnail_url: str,
     added_by: PartnerId,
+    api_key_override: str = "",
 ) -> tuple[RecipeCreate, bool, str]:
     settings = get_settings()
-    if settings.gemini_api_key.strip():
+    effective_key = api_key_override.strip() or settings.gemini_api_key.strip()
+    if effective_key:
         try:
             recipe = _extract_with_gemini(
                 source_text=source_text,
@@ -266,6 +269,7 @@ def parse_recipe_from_text(
                 author_handle=author_handle,
                 thumbnail_url=thumbnail_url,
                 added_by=added_by,
+                api_key=effective_key,
             )
             return recipe, True, f"Gemini ({settings.gemini_model})로 레시피를 정리했습니다."
         except Exception as exc:
@@ -273,4 +277,4 @@ def parse_recipe_from_text(
             return fallback, False, f"Gemini 호출 중 오류가 발생해 기본 파서로 정리했습니다: {exc}"
 
     fallback = _heuristic_parse(source_text, source_url, author_handle, thumbnail_url, added_by)
-    return fallback, False, "GEMINI_API_KEY가 설정되지 않아 데모 파서로 정리했습니다. .env에 API 키를 입력하면 AI 자동 추출이 활성화됩니다."
+    return fallback, False, "우측 상단 ⚙️ 설정에서 Gemini API 키를 입력하면 AI 자동 추출이 바로 활성화됩니다."

@@ -107,6 +107,7 @@ export interface CoupleSettings {
   partner_b_emoji: string;
   passcode_required: boolean;
   gemini_configured: boolean;
+  gemini_key_masked?: string;
 }
 
 export const CATEGORIES = [

@@ -171,6 +171,7 @@ class CoupleSettingsRead(BaseModel):
     partner_b_emoji: str
     passcode_required: bool = False
     gemini_configured: bool = False
+    gemini_key_masked: str = ""
 
 
 class CoupleSettingsUpdate(BaseModel):
@@ -179,6 +180,7 @@ class CoupleSettingsUpdate(BaseModel):
     partner_a_emoji: str | None = Field(default=None, min_length=1, max_length=10)
     partner_b_name: str | None = Field(default=None, min_length=1, max_length=40)
     partner_b_emoji: str | None = Field(default=None, min_length=1, max_length=10)
+    gemini_api_key: str | None = Field(default=None, max_length=200)
 
 
 class PasscodeVerifyRequest(BaseModel):

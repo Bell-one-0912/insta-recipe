@@ -237,6 +237,30 @@ export function App() {
       />
 
       <main className="main-container">
+        {!loading && !settings.gemini_configured && (
+          <div
+            className="info-banner"
+            style={{
+              marginBottom: 16,
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 10,
+            }}
+          >
+            <span>
+              <strong>Gemini API 키</strong>만 입력하면 인스타 릴스 자동 레시피 정리가 바로 켜집니다.
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setShowSettings(true)}
+            >
+              API 키 입력하기
+            </button>
+          </div>
+        )}
+
         {activeTab === "recipes" && (
           <>
             <div className="hero-bar">

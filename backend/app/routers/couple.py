@@ -20,10 +20,18 @@ def get_or_create_settings(db: Session) -> CoupleSettings:
     return row
 
 
-@router.get("/settings", response_model=CoupleSettingsRead)
-def read_couple_settings(db: Session = Depends(get_db)):
-    row = get_or_create_settings(db)
+def _mask_key(key: str) -> str:
+    clean = key.strip()
+    if not clean:
+        return ""
+    if len(clean) <= 8:
+        return "••••"
+    return f"{clean[:4]}••••{clean[-4:]}"
+
+
+def _serialize_settings(row: CoupleSettings) -> CoupleSettingsRead:
     app_settings = get_settings()
+    effective_key = (row.gemini_api_key or "").strip() or app_settings.gemini_api_key.strip()
     return CoupleSettingsRead(
         couple_name=row.couple_name,
         partner_a_name=row.partner_a_name,
@@ -31,8 +39,15 @@ def read_couple_settings(db: Session = Depends(get_db)):
         partner_b_name=row.partner_b_name,
         partner_b_emoji=row.partner_b_emoji,
         passcode_required=bool(app_settings.couple_passcode.strip()),
-        gemini_configured=bool(app_settings.gemini_api_key.strip()),
+        gemini_configured=bool(effective_key),
+        gemini_key_masked=_mask_key(effective_key),
     )
+
+
+@router.get("/settings", response_model=CoupleSettingsRead)
+def read_couple_settings(db: Session = Depends(get_db)):
+    row = get_or_create_settings(db)
+    return _serialize_settings(row)
 
 
 @router.patch(
@@ -42,20 +57,14 @@ def read_couple_settings(db: Session = Depends(get_db)):
 )
 def update_couple_settings(payload: CoupleSettingsUpdate, db: Session = Depends(get_db)):
     row = get_or_create_settings(db)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    if "gemini_api_key" in updates and updates["gemini_api_key"] is not None:
+        updates["gemini_api_key"] = updates["gemini_api_key"].strip()
+    for field, value in updates.items():
         setattr(row, field, value)
     db.commit()
     db.refresh(row)
-    app_settings = get_settings()
-    return CoupleSettingsRead(
-        couple_name=row.couple_name,
-        partner_a_name=row.partner_a_name,
-        partner_a_emoji=row.partner_a_emoji,
-        partner_b_name=row.partner_b_name,
-        partner_b_emoji=row.partner_b_emoji,
-        passcode_required=bool(app_settings.couple_passcode.strip()),
-        gemini_configured=bool(app_settings.gemini_api_key.strip()),
-    )
+    return _serialize_settings(row)
 
 
 @router.post("/verify-passcode")

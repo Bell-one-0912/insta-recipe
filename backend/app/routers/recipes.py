@@ -5,7 +5,7 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
-from app.models import CookLog, Recipe
+from app.models import CookLog, CoupleSettings, Recipe
 from app.routers.auth import verify_passcode_header
 from app.schemas import (
     CookLogCreate,
@@ -156,12 +156,16 @@ async def extract_from_reels(payload: ReelsExtractRequest, db: Session = Depends
     if not combined_text and meta.title_hint:
         combined_text = meta.title_hint
 
+    couple_row = db.get(CoupleSettings, 1)
+    db_api_key = (couple_row.gemini_api_key or "") if couple_row else ""
+
     draft, used_ai, ai_note = parse_recipe_from_text(
         source_text=combined_text or f"인스타그램 릴스 레시피 ({meta.url})",
         source_url=meta.url or payload.url.strip(),
         author_handle=meta.author_handle,
         thumbnail_url=meta.thumbnail_url,
         added_by=payload.added_by,
+        api_key_override=db_api_key,
     )
 
     notes = [n for n in [meta.note, ai_note] if n]

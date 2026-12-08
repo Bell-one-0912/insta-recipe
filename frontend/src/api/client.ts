@@ -61,7 +61,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   getCoupleSettings: () => request<CoupleSettings>("/api/couple/settings"),
 
-  updateCoupleSettings: (payload: Partial<CoupleSettings>) =>
+  updateCoupleSettings: (payload: Partial<CoupleSettings> & { gemini_api_key?: string }) =>
     request<CoupleSettings>("/api/couple/settings", {
       method: "PATCH",
       body: JSON.stringify(payload),
